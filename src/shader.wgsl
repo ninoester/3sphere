@@ -1,3 +1,4 @@
+// 着色器在单位 S³ 上计算，所有长度都已除以宇宙半径。
 struct Frame {
     view_projection: mat4x4f,
     camera_position: vec4f,
@@ -9,6 +10,7 @@ struct Frame {
 struct Object {
     pose: mat4x4f,
     interior: vec4f,
+    scale: f32,
     emissive: u32,
 }
 
@@ -33,8 +35,8 @@ fn vertex(
     @location(2) uv: vec2f,
 ) -> VertexOut {
     // 指数映射：切向量 v → S³ 上的点；法线按其微分的逆转置变换。
-    let r = length(v);
-    let u = select(vec3f(0), v / r, r > 0);
+    let r = object.scale * length(v);
+    let u = select(vec3f(0), object.scale * v / r, r > 0);
     let r_over_sin = select(1.0, r / sin(r), r > 0);
     let position = vec4f(sin(r) * u, cos(r));
     let n_radial = dot(n, u);

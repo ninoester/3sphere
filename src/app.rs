@@ -3,10 +3,11 @@
 use crate::{
     camera::Camera,
     controls::Controls,
-    debug_panel::{Bookmark, DebugPanel},
+    debug_panel::DebugPanel,
     gui::Gui,
     renderer::Renderer,
     scene::Scene,
+    world::World,
 };
 use glam::Vec2;
 use std::{sync::Arc, time::Instant};
@@ -19,20 +20,20 @@ use winit::{
     window::{CursorGrabMode, Window, WindowId},
 };
 
-pub fn run(scene: Scene, camera: Camera, bookmarks: Vec<Bookmark>) {
+pub fn run(world: impl World, camera: Camera) {
     let mut app = App {
-        scene,
+        world,
         camera,
         controls: Controls::default(),
-        debug_panel: DebugPanel::new(bookmarks),
+        debug_panel: DebugPanel::default(),
         view: None,
         last_frame: Instant::now(),
     };
     EventLoop::new().unwrap().run_app(&mut app).unwrap();
 }
 
-struct App {
-    scene: Scene,
+struct App<W> {
+    world: W,
     camera: Camera,
     controls: Controls,
     debug_panel: DebugPanel,
@@ -40,11 +41,11 @@ struct App {
     last_frame: Instant,
 }
 
-impl ApplicationHandler for App {
+impl<W: World> ApplicationHandler for App<W> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let attributes = Window::default_attributes().with_title("S³");
         let window = Arc::new(event_loop.create_window(attributes).unwrap());
-        self.view = Some(View::new(window, &self.scene));
+        self.view = Some(View::new(window, self.world.scene()));
         self.last_frame = Instant::now();
     }
 
@@ -72,9 +73,9 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 let dt = self.last_frame.elapsed().as_secs_f32();
                 self.last_frame = Instant::now();
-                self.controls.update(&mut self.camera, dt);
+                self.controls.update(&mut self.camera, self.world.scene().radius, dt);
                 self.debug_panel.frame(dt);
-                view.draw(&self.scene, &mut self.camera, &self.debug_panel);
+                view.draw(&mut self.world, &mut self.camera, &self.debug_panel);
                 view.window.request_redraw();
             }
             _ => {}
@@ -109,7 +110,11 @@ impl View {
             ..Default::default()
         }))
         .unwrap();
-        let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features: Renderer::FEATURES,
+        ..Default::default()
+    }))
+    .unwrap();
 
         let size = window.inner_size();
         let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)).unwrap();
@@ -150,12 +155,12 @@ impl View {
         self.mouse_captured = capture;
     }
 
-    fn draw(&mut self, scene: &Scene, camera: &mut Camera, debug_panel: &DebugPanel) {
+    fn draw(&mut self, world: &mut dyn World, camera: &mut Camera, debug_panel: &DebugPanel) {
         match self.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => {
-                self.renderer.render(scene, camera, &frame.texture);
+                self.renderer.render(world.scene(), camera, &frame.texture);
                 let (device, queue) = (self.renderer.device(), self.renderer.queue());
-                self.gui.draw(&self.window, device, queue, &frame.texture, |ui| debug_panel.show(ui, scene, camera));
+                self.gui.draw(&self.window, device, queue, &frame.texture, |ui| debug_panel.show(ui, world, camera));
                 queue.present(frame);
             }
             CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {

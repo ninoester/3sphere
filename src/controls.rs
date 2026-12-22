@@ -5,7 +5,7 @@ use glam::{Quat, Vec2, Vec3};
 use std::collections::HashSet;
 use winit::keyboard::KeyCode;
 
-const MOVE_SPEED: f32 = 0.5; // 弧度/秒
+const MOVE_SPEED: f32 = 1.5; // 长度单位/秒
 const ROLL_SPEED: f32 = 1.0; // 弧度/秒
 const LOOK_SPEED: f32 = 0.002; // 弧度/像素
 
@@ -33,7 +33,8 @@ impl Controls {
         *self = Self::default();
     }
 
-    pub fn update(&mut self, camera: &mut Camera, dt: f32) {
+    /// `radius` 为宇宙半径，用来把移动距离换算成弧度。
+    pub fn update(&mut self, camera: &mut Camera, radius: f32, dt: f32) {
         let look = -LOOK_SPEED * std::mem::take(&mut self.look);
         let roll = ROLL_SPEED * dt * self.axis(KeyCode::KeyE, KeyCode::KeyQ);
         camera.rotate(Quat::from_rotation_y(look.x) * Quat::from_rotation_x(look.y) * Quat::from_rotation_z(roll));
@@ -43,7 +44,7 @@ impl Controls {
             0.0,
             self.axis(KeyCode::KeyW, KeyCode::KeyS),
         );
-        camera.translate(direction.normalize_or_zero() * MOVE_SPEED * dt);
+        camera.translate(direction.normalize_or_zero() * MOVE_SPEED * dt / radius);
     }
 
     fn axis(&self, negative: KeyCode, positive: KeyCode) -> f32 {

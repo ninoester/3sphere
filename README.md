@@ -13,7 +13,7 @@ cargo run --release
 | W A S D | 沿测地线移动 |
 | 点击窗口后移动鼠标 | 转向（Esc 释放鼠标） |
 | Q / E | 滚转 |
-| 调试面板 | 显示帧率和相机位置，点按钮传送（鼠标被捕获时先按 Esc） |
+| 调试面板 | 显示帧率和相机位置，拖动 R 调整超球面（宇宙）半径，点按钮传送（鼠标被捕获时先按 Esc） |
 
 ## 结构
 
@@ -26,24 +26,26 @@ cargo run --release
 | `src/controls.rs` | 键盘鼠标 → 相机运动 |
 | `src/renderer.rs`、`src/shader.wgsl` | 把场景画到纹理，不依赖窗口 |
 | `src/gui.rs` | egui 接线，不含具体界面 |
-| `src/debug_panel.rs` | 调试面板内容 |
+| `src/debug_panel.rs` | 调试面板的通用内容 |
+| `src/world.rs` | 具体场景要实现的接口：提供场景和自己的调试控件 |
 | `src/app.rs` | 窗口与主循环 |
 | `src/main.rs` | 演示场景 |
 
 ## 约定
 
-- S³ 半径为 1，所有长度都是弧度。
-- 位姿是 SO(4) 矩阵，用 `s3::translation(v) * Mat4::from_quat(q)` 构造。
+- 位姿和点位于单位 S³ 上。`Scene::radius` 是宇宙的实际半径 R，物体尺寸、移动速度和 `near`
+  使用与它相同的长度单位，渲染时除以 R 换成弧度。演示场景以地球半径为 1。
+- 位姿是 SO(4) 矩阵，用 `s3::translation(v / R) * Mat4::from_quat(q)` 构造。
 - 模型顶点是普通 3D 坐标，着色器用指数映射把它放进 S³。逆时针为正面，y 轴向上，
-  顶点到模型原点的距离须小于 π。
+  缩放后顶点到模型原点的距离须小于 πR。
 - `Material::interior` 给封闭网格填充实心内部；为 `None` 时是空壳。
 - 每个物体画两次：沿短弧看到的像，以及绕过对拓点看到的像。
 
-加入自定义模型：把顶点和索引填进 `Mesh`，在 `main.rs` 的 `objects` 里加一个 `Object`。
+加入自定义模型：把顶点和索引填进 `Mesh`，在 `EarthDemo::new` 的 `objects` 里加一个 `Object`。
 
 目前没有阴影、碰撞和 mipmap。
 
-传送点是 `main.rs` 里的 `bookmarks` 列表，加一项就多一个按钮。
+演示场景的控件（宇宙半径、传送点）在 `main.rs` 的 `EarthDemo::debug_ui` 里。
 
 ## 测试
 
