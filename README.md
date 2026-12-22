@@ -36,6 +36,7 @@ cargo run --release
 - 位姿是 SO(4) 矩阵，用 `s3::translation(v) * Mat4::from_quat(q)` 构造。
 - 模型顶点是普通 3D 坐标，着色器用指数映射把它放进 S³。逆时针为正面，y 轴向上，
   顶点到模型原点的距离须小于 π。
+- `Material::interior` 给封闭网格填充实心内部；为 `None` 时是空壳。
 - 每个物体画两次：沿短弧看到的像，以及绕过对拓点看到的像。
 
 加入自定义模型：把顶点和索引填进 `Mesh`，在 `main.rs` 的 `objects` 里加一个 `Object`。

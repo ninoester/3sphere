@@ -1,4 +1,4 @@
-//! 演示场景：地球，以及位于地心对拓点的点光源。
+//! 演示场景：黄土填充的实心地球，以及位于地心对拓点的点光源。
 
 use glam::{Mat4, Quat, Vec3};
 use image::{Rgba, RgbaImage};
@@ -15,12 +15,14 @@ use std::f32::consts::{FRAC_PI_2, PI};
 const EARTH_RADIUS: f32 = 0.3;
 const LAMP_RADIUS: f32 = 0.02;
 const EYE_HEIGHT: f32 = 0.02;
+/// 黄土（线性 RGB）。
+const LOESS: Vec3 = Vec3::new(0.50, 0.31, 0.12);
 
 fn main() {
     let earth_texture = image::load_from_memory(include_bytes!("../assets/earth.jpg")).unwrap().to_rgba8();
     let earth = Object {
         mesh: Mesh::uv_sphere(EARTH_RADIUS, 64, 128),
-        material: Material { texture: earth_texture, emissive: false },
+        material: Material { texture: earth_texture, emissive: false, interior: Some(LOESS) },
         pose: Mat4::IDENTITY,
     };
 
@@ -28,7 +30,11 @@ fn main() {
     let light_pose = s3::translation(Vec3::Z * PI);
     let lamp = Object {
         mesh: Mesh::uv_sphere(LAMP_RADIUS, 16, 32),
-        material: Material { texture: RgbaImage::from_pixel(1, 1, Rgba([255, 240, 200, 255])), emissive: true },
+        material: Material {
+            texture: RgbaImage::from_pixel(1, 1, Rgba([255, 240, 200, 255])),
+            emissive: true,
+            interior: None,
+        },
         pose: light_pose,
     };
 

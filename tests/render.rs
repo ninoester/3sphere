@@ -18,7 +18,7 @@ const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const BLACK: Rgba<u8> = Rgba([0, 0, 0, 255]);
 
 fn sphere(radius: f32, texture: RgbaImage, emissive: bool, pose: Mat4) -> Object {
-    Object { mesh: Mesh::uv_sphere(radius, 64, 128), material: Material { texture, emissive }, pose }
+    Object { mesh: Mesh::uv_sphere(radius, 64, 128), material: Material { texture, emissive, interior: None }, pose }
 }
 
 fn solid(color: Rgba<u8>) -> RgbaImage {
@@ -31,8 +31,11 @@ fn scene(objects: Vec<Object>) -> Scene {
     Scene { objects, light }
 }
 
+/// 填充为纯红，便于与白色地表区分。
 fn white_earth() -> Object {
-    sphere(RADIUS, solid(WHITE), false, Mat4::IDENTITY)
+    let mut earth = sphere(RADIUS, solid(WHITE), false, Mat4::IDENTITY);
+    earth.material.interior = Some(Vec3::X);
+    earth
 }
 
 /// 离地心 `distance`、正对地球的相机，视场角 90°。
@@ -87,7 +90,7 @@ fn assert_uniform_earth_disk(image: &RgbaImage, distance: f32) {
     for (x, y, pixel) in image.enumerate_pixels() {
         let r = (x as f32 + 0.5 - half).hypot(y as f32 + 0.5 - half);
         if r < expected - 1.5 {
-            assert!(pixel.0[0] >= 254, "({x},{y}) 应被均匀照亮，实际 {pixel:?}");
+            assert!(pixel.0[..3].iter().all(|&c| c >= 254), "({x},{y}) 应被均匀照亮，实际 {pixel:?}");
         } else if r > expected + 1.5 {
             assert_eq!(*pixel, BLACK, "({x},{y}) 应为背景");
         }
@@ -125,6 +128,18 @@ fn earth_fills_the_whole_sky_at_the_light() {
         camera.rotate(face);
         let image = render(&scene(vec![white_earth()]), &camera);
         assert!(image.pixels().all(|pixel| pixel.0[0] >= 254));
+    }
+}
+
+#[test]
+fn solid_earth_blocks_every_view_from_inside() {
+    let red_only = |pixel: &Rgba<u8>| pixel.0[0] > 100 && pixel.0[1] == 0 && pixel.0[2] == 0;
+    for distance in [0.0, 0.15, 0.28] {
+        for turn in [0.0, FRAC_PI_2, PI] {
+            let mut camera = camera_at(distance);
+            camera.rotate(Quat::from_rotation_y(turn));
+            assert!(render(&scene(vec![white_earth()]), &camera).pixels().all(red_only), "d={distance} turn={turn}");
+        }
     }
 }
 
