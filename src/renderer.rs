@@ -15,22 +15,31 @@ const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct FrameUniform {
     view_projection: Mat4,
+    camera_position: Vec4,
     light_position: Vec4,
     light_intensity: f32,
-    _padding: [f32; 3],
+    near: f32,
+    _padding: [f32; 2],
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct ObjectUniform {
     pose: Mat4,
+    /// w 为 1 表示实心，0 表示空壳。
+    interior: Vec4,
     emissive: u32,
     _padding: [u32; 3],
 }
 
 impl ObjectUniform {
     fn new(object: &Object) -> Self {
-        Self { pose: object.pose, emissive: object.material.emissive as u32, _padding: [0; 3] }
+        Self {
+            pose: object.pose,
+            interior: object.material.interior.map_or(Vec4::ZERO, |color| color.extend(1.0)),
+            emissive: object.material.emissive as u32,
+            _padding: [0; 3],
+        }
     }
 }
 
@@ -85,9 +94,11 @@ impl Renderer {
 
         let frame = FrameUniform {
             view_projection: camera.view_projection(width / height),
+            camera_position: camera.pose.w_axis,
             light_position: scene.light.position,
             light_intensity: scene.light.intensity,
-            _padding: [0.0; 3],
+            near: camera.near,
+            _padding: [0.0; 2],
         };
         self.queue.write_buffer(&self.frame_uniform, 0, bytemuck::bytes_of(&frame));
         for (object, gpu) in scene.objects.iter().zip(&self.objects) {
@@ -154,8 +165,9 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
                 attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
             })],
         },
-        // 取 -p 会同时翻转屏幕绕向和朝向相机的一侧，所以两个像共用同一剔除设置。
-        primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
+        // 不剔除背面：着色器用它画实心物体的内部。取 -p 会同时翻转屏幕绕向和
+        // 朝向相机的一侧，所以两个像的正反面判断一致。
+        primitive: Default::default(),
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
             depth_write_enabled: Some(true),

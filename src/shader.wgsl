@@ -1,11 +1,14 @@
 struct Frame {
     view_projection: mat4x4f,
+    camera_position: vec4f,
     light_position: vec4f,
     light_intensity: f32,
+    near: f32,
 }
 
 struct Object {
     pose: mat4x4f,
+    interior: vec4f,
     emissive: u32,
 }
 
@@ -46,9 +49,51 @@ fn vertex(
     return out;
 }
 
+fn hash(cell: vec3i) -> f32 {
+    var h = bitcast<vec3u>(cell) * vec3u(1597334677u, 3812015801u, 2798796415u);
+    var n = (h.x ^ h.y ^ h.z) * 1597334677u;
+    n = (n ^ (n >> 15u)) * 2246822519u;
+    return f32(n >> 16u) / 65535.0;
+}
+
+// 三线性插值的值噪声，范围 [0, 1]。
+fn noise(p: vec3f) -> f32 {
+    let cell = vec3i(floor(p));
+    let t = smoothstep(vec3f(0), vec3f(1), fract(p));
+    var sum = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let corner = vec3i(i & 1, (i >> 1u) & 1, i >> 2u);
+        let weight = mix(1 - t, t, vec3f(corner));
+        sum += weight.x * weight.y * weight.z * hash(cell + corner);
+    }
+    return sum;
+}
+
+// 填充物紧贴眼前，所以取视线上距离 near 处的点着色，颗粒固定在物体上。
+// 实心内部没有光，这里直接显示填充色。
+fn interior(position: vec4f) -> vec4f {
+    let eye = frame.camera_position;
+    let direction = normalize(position - dot(position, eye) * eye);
+    let point = transpose(object.pose) * (cos(frame.near) * eye + sin(frame.near) * direction);
+    var grain = 0.0;
+    var frequency = 1.0 / frame.near;
+    for (var octave = 0; octave < 5; octave++) {
+        grain += noise(point.xyz * frequency) / 5;
+        frequency *= 2.5;
+    }
+    return vec4f(object.interior.rgb * (0.5 + grain), 1);
+}
+
 @fragment
-fn fragment(in: VertexOut) -> @location(0) vec4f {
+fn fragment(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let color = textureSample(color_texture, color_sampler, in.uv);
+    // 看到封闭网格的背面，说明视线从内部出发。
+    if !front {
+        if object.interior.a == 0 {
+            discard;
+        }
+        return interior(in.position);
+    }
     if object.emissive != 0 {
         return color;
     }
