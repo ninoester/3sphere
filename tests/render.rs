@@ -54,7 +54,6 @@ fn render(scene: &Scene, camera: &Camera) -> RgbaImage {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
-        texture_binding_view_dimension: None,
     });
     let renderer = Renderer::new(device, queue, format, scene);
     renderer.render(scene, camera, &target);

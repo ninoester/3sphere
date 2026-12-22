@@ -103,7 +103,6 @@ impl Renderer {
             format: DEPTH_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
-            texture_binding_view_dimension: None,
         });
         let (color_view, depth_view) = (target.create_view(&Default::default()), depth.create_view(&Default::default()));
 
@@ -197,7 +196,6 @@ fn upload(device: &wgpu::Device, queue: &wgpu::Queue, layout: &wgpu::BindGroupLa
             format: wgpu::TextureFormat::Rgba8UnormSrgb,
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
-            texture_binding_view_dimension: None,
         },
         TextureDataOrder::LayerMajor,
         image,
