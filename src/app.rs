@@ -110,7 +110,11 @@ impl View {
             ..Default::default()
         }))
         .unwrap();
-        let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features: Renderer::FEATURES,
+        ..Default::default()
+    }))
+    .unwrap();
 
         let size = window.inner_size();
         let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)).unwrap();

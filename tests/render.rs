@@ -46,7 +46,11 @@ fn camera_at(distance: f32) -> Camera {
 fn render(scene: &Scene, camera: &Camera) -> RgbaImage {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
-    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features: Renderer::FEATURES,
+        ..Default::default()
+    }))
+    .unwrap();
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: None,
@@ -143,6 +147,17 @@ fn earth_fills_the_whole_sky_at_the_light() {
         camera.rotate(face);
         let image = render(&scene(vec![white_earth()]), &camera);
         assert!(image.pixels().all(|pixel| pixel.0[0] >= 254));
+    }
+}
+
+/// 地表经过相机的对拓点时，背对地球应看到地表铺满视野，不能被裁掉。
+#[test]
+fn surface_at_the_camera_antipode_is_not_clipped() {
+    for offset in [-0.008, -0.002, 0.002, 0.008] {
+        let mut camera = camera_at(PI - RADIUS + offset);
+        camera.rotate(Quat::from_rotation_y(PI));
+        let image = render(&scene(vec![white_earth()]), &camera);
+        assert!(image.pixels().all(|pixel| pixel.0[..3].iter().all(|&c| c >= 250)), "offset={offset}");
     }
 }
 

@@ -63,6 +63,9 @@ pub struct Renderer {
 }
 
 impl Renderer {
+    /// 创建 device 时必须启用的特性。
+    pub const FEATURES: wgpu::Features = wgpu::Features::DEPTH_CLIP_CONTROL;
+
     /// 上传场景的网格和贴图。之后可以改动位姿、缩放和光源，但物体列表须保持不变。
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat, scene: &Scene) -> Self {
         let pipeline = create_pipeline(&device, format);
@@ -169,7 +172,10 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
         },
         // 不剔除背面：着色器用它画实心物体的内部。取 -p 会同时翻转屏幕绕向和
         // 朝向相机的一侧，所以两个像的正反面判断一致。
-        primitive: Default::default(),
+        //
+        // 不按深度裁剪，只钳制：对拓点附近的物体虽然深度趋于极限，却是可见的，
+        // 而且会铺满视野。
+        primitive: wgpu::PrimitiveState { unclipped_depth: true, ..Default::default() },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
             depth_write_enabled: Some(true),

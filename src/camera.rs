@@ -5,7 +5,7 @@ pub struct Camera {
     /// SO(4) 位姿，相机朝向局部 -Z。
     pub pose: Mat4,
     pub fov_y: f32,
-    /// 裁掉离相机及其对拓点约 `near` 以内的部分。
+    /// 深度分辨的下限：离相机或其对拓点约 `near` 以内的物体不再区分前后。
     pub near: f32,
 }
 
