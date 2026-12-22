@@ -28,8 +28,9 @@ struct ObjectUniform {
     pose: Mat4,
     /// w 为 1 表示实心，0 表示空壳。
     interior: Vec4,
+    scale: f32,
     emissive: u32,
-    _padding: [u32; 3],
+    _padding: [u32; 2],
 }
 
 impl ObjectUniform {
@@ -37,8 +38,9 @@ impl ObjectUniform {
         Self {
             pose: object.pose,
             interior: object.material.interior.map_or(Vec4::ZERO, |color| color.extend(1.0)),
+            scale: object.scale,
             emissive: object.material.emissive as u32,
-            _padding: [0; 3],
+            _padding: [0; 2],
         }
     }
 }
@@ -61,7 +63,7 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// 上传场景的网格和贴图。之后可以改动位姿和光源，但物体列表须保持不变。
+    /// 上传场景的网格和贴图。之后可以改动位姿、缩放和光源，但物体列表须保持不变。
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat, scene: &Scene) -> Self {
         let pipeline = create_pipeline(&device, format);
         let frame_uniform = device.create_buffer(&wgpu::BufferDescriptor {

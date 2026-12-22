@@ -9,6 +9,7 @@ struct Frame {
 struct Object {
     pose: mat4x4f,
     interior: vec4f,
+    scale: f32,
     emissive: u32,
 }
 
@@ -33,8 +34,8 @@ fn vertex(
     @location(2) uv: vec2f,
 ) -> VertexOut {
     // 指数映射：切向量 v → S³ 上的点；法线按其微分的逆转置变换。
-    let r = length(v);
-    let u = select(vec3f(0), v / r, r > 0);
+    let r = object.scale * length(v);
+    let u = select(vec3f(0), object.scale * v / r, r > 0);
     let r_over_sin = select(1.0, r / sin(r), r > 0);
     let position = vec4f(sin(r) * u, cos(r));
     let n_radial = dot(n, u);

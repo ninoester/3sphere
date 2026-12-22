@@ -18,7 +18,7 @@ const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const BLACK: Rgba<u8> = Rgba([0, 0, 0, 255]);
 
 fn sphere(radius: f32, texture: RgbaImage, emissive: bool, pose: Mat4) -> Object {
-    Object { mesh: Mesh::uv_sphere(radius, 64, 128), material: Material { texture, emissive, interior: None }, pose }
+    Object { mesh: Mesh::uv_sphere(radius, 64, 128), material: Material { texture, emissive, interior: None }, pose, scale: 1.0 }
 }
 
 fn solid(color: Rgba<u8>) -> RgbaImage {
@@ -84,9 +84,9 @@ fn render(scene: &Scene, camera: &Camera) -> RgbaImage {
 }
 
 /// 画面应为居中的均匀白色圆盘，角半径满足 sin α = sin R / sin d。
-fn assert_uniform_earth_disk(image: &RgbaImage, distance: f32) {
+fn assert_uniform_disk(image: &RgbaImage, radius: f32, distance: f32) {
     let half = SIZE as f32 / 2.0;
-    let expected = (RADIUS.sin() / distance.sin()).asin().tan() * half;
+    let expected = (radius.sin() / distance.sin()).asin().tan() * half;
     for (x, y, pixel) in image.enumerate_pixels() {
         let r = (x as f32 + 0.5 - half).hypot(y as f32 + 0.5 - half);
         if r < expected - 1.5 {
@@ -100,8 +100,23 @@ fn assert_uniform_earth_disk(image: &RgbaImage, distance: f32) {
 #[test]
 fn earth_is_a_uniform_disk_that_shrinks_then_grows() {
     for distance in [0.6, 1.2, FRAC_PI_2, 2.2, 2.7] {
-        assert_uniform_earth_disk(&render(&scene(vec![white_earth()]), &camera_at(distance)), distance);
+        assert_uniform_disk(&render(&scene(vec![white_earth()]), &camera_at(distance)), RADIUS, distance);
     }
+}
+
+/// 运行中改变缩放即改变地球半径；R > π/2 时地球比半个宇宙还大。
+#[test]
+fn scale_changes_the_radius() {
+    for (radius, distance) in [(0.1, 1.2), (0.6, 1.5), (1.0, FRAC_PI_2)] {
+        let mut scene = scene(vec![white_earth()]);
+        scene.objects[0].scale = radius / RADIUS;
+        scene.light.intensity = radius.sin().powi(2);
+        assert_uniform_disk(&render(&scene, &camera_at(distance)), radius, distance);
+    }
+    let mut scene = scene(vec![white_earth()]);
+    scene.objects[0].scale = 2.5 / RADIUS;
+    scene.light.intensity = 2.5f32.sin().powi(2);
+    assert!(render(&scene, &camera_at(2.8)).pixels().all(|pixel| pixel.0[..3].iter().all(|&c| c >= 250)));
 }
 
 #[test]
@@ -109,7 +124,7 @@ fn looking_away_shows_a_second_image_of_the_same_size() {
     for distance in [0.6, 1.2, 2.2] {
         let mut camera = camera_at(distance);
         camera.rotate(Quat::from_rotation_y(PI));
-        assert_uniform_earth_disk(&render(&scene(vec![white_earth()]), &camera), distance);
+        assert_uniform_disk(&render(&scene(vec![white_earth()]), &camera), RADIUS, distance);
     }
 }
 

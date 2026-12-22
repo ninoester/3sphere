@@ -17,6 +17,8 @@ pub struct Object {
     pub material: Material,
     /// SO(4) 位姿，见 [`crate::s3`]。
     pub pose: Mat4,
+    /// 顶点在切空间中的缩放倍数，运行中可以改动。
+    pub scale: f32,
 }
 
 /// 理想点光源。距离 d 处的辐照度为 intensity / sin²d。
