@@ -1,1 +1,50 @@
+# 3sphere
 
+S³（三维超球面）空间的最小 3D 引擎：Rust + wgpu + winit + glam。
+
+演示场景是一个地球，理想点光源位于地心的对拓点。
+
+```bash
+cargo run --release
+```
+
+| 操作 | 作用 |
+|---|---|
+| W A S D | 沿测地线移动 |
+| 点击窗口后移动鼠标 | 转向（Esc 释放鼠标） |
+| Q / E | 滚转 |
+
+## 结构
+
+| 文件 | 职责 |
+|---|---|
+| `src/s3.rs` | S³ 几何：平移、距离、正交化 |
+| `src/mesh.rs` | 普通 3D 网格 |
+| `src/scene.rs` | 场景数据：物体、材质、光源 |
+| `src/camera.rs` | 相机位姿与投影 |
+| `src/controls.rs` | 键盘鼠标 → 相机运动 |
+| `src/renderer.rs`、`src/shader.wgsl` | 把场景画到纹理，不依赖窗口 |
+| `src/app.rs` | 窗口与主循环 |
+| `src/main.rs` | 演示场景 |
+
+## 约定
+
+- S³ 半径为 1，所有长度都是弧度。
+- 位姿是 SO(4) 矩阵，用 `s3::translation(v) * Mat4::from_quat(q)` 构造。
+- 模型顶点是普通 3D 坐标，着色器用指数映射把它放进 S³。逆时针为正面，y 轴向上，
+  顶点到模型原点的距离须小于 π。
+- 每个物体画两次：沿短弧看到的像，以及绕过对拓点看到的像。
+
+加入自定义模型：把顶点和索引填进 `Mesh`，在 `main.rs` 的 `objects` 里加一个 `Object`。
+
+目前没有阴影、碰撞和 mipmap。
+
+## 测试
+
+```bash
+cargo test
+```
+
+`tests/render.rs` 离屏渲染并与解析解比较，需要 GPU 或软件 Vulkan（如 lavapipe）。
+
+地球贴图为 Blue Marble（NASA），取自 [three-globe](https://github.com/vasturiano/three-globe) 并缩小到 2048×1024。

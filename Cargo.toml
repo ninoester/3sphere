@@ -1,0 +1,12 @@
+[package]
+name = "s3-engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bytemuck = { version = "1.25", features = ["derive"] }
+glam = { version = "0.34", features = ["bytemuck"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+pollster = "1.0"
+wgpu = "31.0"
+winit = "0.30"
