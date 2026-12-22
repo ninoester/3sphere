@@ -25,10 +25,10 @@ fn solid(color: Rgba<u8>) -> RgbaImage {
     RgbaImage::from_pixel(1, 1, color)
 }
 
-/// 光源在地心对拓点，地表辐照度为 1。
+/// 宇宙半径为 1，光源在地心对拓点，地表辐照度为 1。
 fn scene(objects: Vec<Object>) -> Scene {
     let light = PointLight { position: s3::translation(Vec3::Z * PI).w_axis, intensity: RADIUS.sin().powi(2) };
-    Scene { objects, light }
+    Scene { radius: 1.0, objects, light }
 }
 
 /// 填充为纯红，便于与白色地表区分。
@@ -40,7 +40,7 @@ fn white_earth() -> Object {
 
 /// 离地心 `distance`、正对地球的相机，视场角 90°。
 fn camera_at(distance: f32) -> Camera {
-    Camera { fov_y: FRAC_PI_2, ..Camera::new(s3::translation(Vec3::Z * distance)) }
+    Camera { fov_y: FRAC_PI_2, near: 0.01, ..Camera::new(s3::translation(Vec3::Z * distance)) }
 }
 
 fn render(scene: &Scene, camera: &Camera) -> RgbaImage {
@@ -108,7 +108,18 @@ fn earth_is_a_uniform_disk_that_shrinks_then_grows() {
     }
 }
 
-/// 运行中改变缩放即改变地球半径；R > π/2 时地球比半个宇宙还大。
+/// 物体尺寸不变时，宇宙半径变为 R 倍，物体的角尺寸变为 1/R。
+#[test]
+fn universe_radius_shrinks_angular_sizes() {
+    for universe in [0.5, 2.0, 4.0] {
+        let mut scene = scene(vec![white_earth()]);
+        scene.radius = universe;
+        scene.light.intensity = (universe * (RADIUS / universe).sin()).powi(2);
+        assert_uniform_disk(&render(&scene, &camera_at(1.2)), RADIUS / universe, 1.2);
+    }
+}
+
+/// 缩放即改变物体半径；R > π/2 时地球比半个宇宙还大。
 #[test]
 fn scale_changes_the_radius() {
     for (radius, distance) in [(0.1, 1.2), (0.6, 1.5), (1.0, FRAC_PI_2)] {

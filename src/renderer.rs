@@ -34,11 +34,11 @@ struct ObjectUniform {
 }
 
 impl ObjectUniform {
-    fn new(object: &Object) -> Self {
+    fn new(object: &Object, radius: f32) -> Self {
         Self {
             pose: object.pose,
             interior: object.material.interior.map_or(Vec4::ZERO, |color| color.extend(1.0)),
-            scale: object.scale,
+            scale: object.scale / radius,
             emissive: object.material.emissive as u32,
             _padding: [0; 2],
         }
@@ -66,7 +66,7 @@ impl Renderer {
     /// 创建 device 时必须启用的特性。
     pub const FEATURES: wgpu::Features = wgpu::Features::DEPTH_CLIP_CONTROL;
 
-    /// 上传场景的网格和贴图。之后可以改动位姿、缩放和光源，但物体列表须保持不变。
+    /// 上传场景的网格和贴图。之后可以改动宇宙半径、位姿、缩放和光源，但物体列表须保持不变。
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat, scene: &Scene) -> Self {
         let pipeline = create_pipeline(&device, format);
         let frame_uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -81,7 +81,7 @@ impl Renderer {
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: frame_uniform.as_entire_binding() }],
         });
         let layout = pipeline.get_bind_group_layout(1);
-        let objects = scene.objects.iter().map(|object| upload(&device, &queue, &layout, object)).collect();
+        let objects = scene.objects.iter().map(|object| upload(&device, &queue, &layout, object, scene.radius)).collect();
         Self { device, queue, pipeline, frame_uniform, frame_bind_group, objects }
     }
 
@@ -98,16 +98,16 @@ impl Renderer {
         let (width, height) = (target.width() as f32, target.height() as f32);
 
         let frame = FrameUniform {
-            view_projection: camera.view_projection(width / height),
+            view_projection: camera.view_projection(width / height, scene.radius),
             camera_position: camera.pose.w_axis,
             light_position: scene.light.position,
-            light_intensity: scene.light.intensity,
-            near: camera.near,
+            light_intensity: scene.light.intensity / scene.radius.powi(2),
+            near: camera.near / scene.radius,
             _padding: [0.0; 2],
         };
         self.queue.write_buffer(&self.frame_uniform, 0, bytemuck::bytes_of(&frame));
         for (object, gpu) in scene.objects.iter().zip(&self.objects) {
-            self.queue.write_buffer(&gpu.uniform, 0, bytemuck::bytes_of(&ObjectUniform::new(object)));
+            self.queue.write_buffer(&gpu.uniform, 0, bytemuck::bytes_of(&ObjectUniform::new(object, scene.radius)));
         }
 
         let depth = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -195,13 +195,13 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
     })
 }
 
-fn upload(device: &wgpu::Device, queue: &wgpu::Queue, layout: &wgpu::BindGroupLayout, object: &Object) -> GpuObject {
+fn upload(device: &wgpu::Device, queue: &wgpu::Queue, layout: &wgpu::BindGroupLayout, object: &Object, radius: f32) -> GpuObject {
     let buffer = |label, contents: &[u8], usage| {
         device.create_buffer_init(&BufferInitDescriptor { label: Some(label), contents, usage })
     };
     let uniform = buffer(
         "object",
-        bytemuck::bytes_of(&ObjectUniform::new(object)),
+        bytemuck::bytes_of(&ObjectUniform::new(object, radius)),
         wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     );
     let image = &object.material.texture;

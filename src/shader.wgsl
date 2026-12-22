@@ -1,3 +1,4 @@
+// 着色器在单位 S³ 上计算，所有长度都已除以宇宙半径。
 struct Frame {
     view_projection: mat4x4f,
     camera_position: vec4f,

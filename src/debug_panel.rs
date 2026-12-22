@@ -24,7 +24,9 @@ impl DebugPanel {
 
             let position = camera.pose.w_axis;
             ui.label(format!("position  {position:.2}"));
-            ui.label(format!("to light  {:.2} rad", s3::distance(position, world.scene().light.position)));
+            let scene = world.scene();
+            let angle = s3::distance(position, scene.light.position);
+            ui.label(format!("to light  {:.2}  ({angle:.2} rad)", angle * scene.radius));
 
             ui.separator();
             world.debug_ui(ui, camera);
