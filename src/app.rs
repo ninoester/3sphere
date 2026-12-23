@@ -73,6 +73,7 @@ impl<W: World> ApplicationHandler for App<W> {
             WindowEvent::RedrawRequested => {
                 let dt = self.last_frame.elapsed().as_secs_f32();
                 self.last_frame = Instant::now();
+                self.world.update(dt);
                 self.controls.update(&mut self.camera, self.world.scene().radius, dt);
                 self.debug_panel.frame(dt);
                 view.draw(&mut self.world, &mut self.camera, &self.debug_panel);
